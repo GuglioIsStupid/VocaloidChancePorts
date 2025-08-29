@@ -33,6 +33,7 @@ function cursor.click(_, x, y)
 end
 
 function cursor.update(dt)
+    dt = dt or 0
     if cursor.animating then
         cursor.frame = cursor.frame + cursor.fps * dt
         if cursor.frame > cursor.frameMax then

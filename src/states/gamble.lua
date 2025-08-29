@@ -24,7 +24,7 @@ end
 local function drawTopScreen(assets, chars, platform, gacha, screenW, screenH, screen)
     local depth = platform:getDepth(screen)
     love.graphics.draw(assets.bg, 0, 0)
-    love.graphics.draw(assets.last10, 0 - depth *2, 0, 0, 2, 2)
+    love.graphics.draw(assets.last10, 0 - depth * 2, 0, 0, 2, 2)
 
     local cols, spacing, scale = 5, 72, 2
     local gridWidth = cols * spacing

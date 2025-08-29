@@ -11,7 +11,7 @@ if love.system.getOS() == "Windows" or love.system.getOS() == "Linux" or love.sy
 end
 local nest
 if isDesktop then
-    nest = require("lib.nest").init({ console = "switch", scale = 1 })
+    nest = require("lib.nest").init({ console = "3ds", scale = 1 })
 end
 
 local curState = nil
@@ -86,7 +86,7 @@ local Platform = require(platformModules[currentConsole])
 
 local Assets = require("systems.assets")
 local Cursor = require("systems.cursor")
-local Gacha = require("systems.gacha")
+Gacha = require("systems.gacha")
 local Save = require("systems.save")
 local Draw = require("systems.draw")
 love.graphics.getDepth = love.graphics.getDepth or function() return 0 end -- Fallback for platforms without getDepth
@@ -99,7 +99,7 @@ music:setLooping(true)
 love.audio.play(music)
 
 gamble = require("states.gamble")
-switchState(gamble)
+playroom = require("states.playroom")
 
 function love.load()
     Platform:init()
@@ -140,12 +140,20 @@ function love.load()
     Cursor.setup()
 
     Save.load(Gacha)
+
+    switchState(playroom)
 end
 
 function love.update(dt)
     Timer.update(dt)
-    Gacha.update(dt)
-    Cursor.update(dt)
+    if curState == gamble then
+        Gacha.update(dt)
+        Cursor.update()
+    else
+        if curState and curState.update then
+            curState:update(dt)
+        end
+    end
 end
 
 function love.draw(screen)
@@ -205,13 +213,41 @@ end
 
 function love.touchpressed(...)
     print(...)
-    Cursor.click(...)
-    Gacha.touchpressed(...)
+    if curState == gamble then
+        Cursor.click(...)
+        Gacha.touchpressed(...)
+    else
+        if curState and curState.touchpressed then
+            curState:touchpressed(...)
+        end
+    end
 end
-function love.touchmoved(...)     Gacha.touchmoved(...)     end
-function love.touchreleased(...)  Gacha.touchreleased(...)  end
+function love.touchmoved(...)
+    if curState == gamble then
+        Gacha.touchmoved(...)
+    else
+        if curState and curState.touchmoved then
+            curState:touchmoved(...)
+        end
+    end
+end
+function love.touchreleased(...)
+    if curState == gamble then
+        Gacha.touchreleased(...)
+    else
+        if curState and curState.touchreleased then
+            curState:touchreleased(...)
+        end
+    end
+end
 function love.gamepadpressed(...)
-    Gacha.gamepadpressed(...)
+    if curState == gamble then
+        Gacha.gamepadpressed(...)
+    else
+        if curState and curState.gamepadpressed then
+            curState:gamepadpressed(...)
+        end
+    end
 
     local k = select(2, ...)
     if k == "start" then
@@ -220,7 +256,13 @@ function love.gamepadpressed(...)
 end
 
 function love.keypressed(k)
-    Gacha.keypressed(k)
+    if curState == gamble then
+        Gacha.keypressed(k)
+    else
+        if curState and curState.keypressed then
+            curState:keypressed(k)
+        end
+    end
     ---@diagnostic disable-next-line: need-check-nil
     if isDesktop then
     ---@diagnostic disable-next-line: need-check-nil
