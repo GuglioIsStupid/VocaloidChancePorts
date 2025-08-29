@@ -6,7 +6,8 @@
     "Lua.diagnostics.disable": [
         "deprecated",
         "duplicate-set-field",
-        "undefined-global"
+        "undefined-global",
+        "redundant-parameter"
     ],
     "Lua.completion.autoRequire": false
 }
