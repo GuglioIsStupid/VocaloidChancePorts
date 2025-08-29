@@ -11,7 +11,7 @@ if love.system.getOS() == "Windows" or love.system.getOS() == "Linux" or love.sy
 end
 local nest
 if isDesktop then
-    nest = require("lib.nest").init({ console = "3ds", scale = 1 })
+    nest = require("lib.nest").init({ console = "switch", scale = 1 })
 end
 
 local curState = nil

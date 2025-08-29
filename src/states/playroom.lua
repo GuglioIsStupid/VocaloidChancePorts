@@ -11,6 +11,28 @@ local buttons3DS = {
     {x1 = 32, y1 = 202, x2 = 52, y2 = 222, actionName = "leaveAction"},
 }
 
+local firstSwitchButton = {x1 = 132, y1 = 40, x2 = 207, y2 = 104, actionName = "paintAction"}
+
+local spacingY = {}
+for i = 2, #buttons3DS do
+    spacingY[i] = buttons3DS[i].y1 - buttons3DS[i-1].y1
+end
+
+local buttonsSwitch = {}
+buttonsSwitch[1] = firstSwitchButton
+for i = 2, #buttons3DS do
+    local prev = buttonsSwitch[i-1]
+    buttonsSwitch[i] = {
+        x1 = prev.x1,
+        x2 = prev.x2,
+        y1 = prev.y1 + spacingY[i],
+        y2 = prev.y2 + spacingY[i],
+        actionName = buttons3DS[i].actionName
+    }
+end
+
+local buttons = {}
+
 local colors = {
     {name="red",     color={1,0,0,1}},
     {name="orange",  color={1,0.5,0,1}},
@@ -28,11 +50,17 @@ local colors = {
 local colorButtons = {}
 local colorButtonWidth, colorButtonHeight = 10, 10
 local colorButtonSpacing = 5
-local colorPickerX = 20 -- left of buttons
+local colorPickerX = 20
 local colorPickerY = 15
+if love._console == "Switch" or love._console == "WiiU" then
+    colorButtonWidth, colorButtonHeight = 30, 30
+    colorButtonSpacing = 10
+    colorPickerX = 75
+    colorPickerY = 50
+end
 
 local currentAction = nil
-local charScale = 1
+local charScaleGrow = 1
 local charRotation = 1
 
 local actions = {
@@ -51,6 +79,13 @@ local actions = {
 }
 
 local boundries3DS = {x1 = 60, y1 = 10, x2 = 310, y2 = 230}
+local boundriesSwitch = {x1 = 245, y1 = 27, x2 = 1247, y2 = 692}
+local boundriesPSP = {x1 = 80, y1 = 20, x2 = 370, y2 = 220}
+local boundries = {}
+local charScale3DS = 1
+local charScaleSwitch = 3
+local charScalePSP = 2.25
+local charScale = 1
 
 local moving = false
 local currentTime = 0
@@ -66,6 +101,21 @@ local currentLine = nil
 local selectedColor = {1,0,0,1}
 
 function playroom:load()
+    if love._console == "3DS" then
+        boundries = boundries3DS
+        charScale = charScale3DS
+        buttons = buttons3DS
+    elseif love._console == "Switch" then
+        boundries = boundriesSwitch
+        charScale = charScaleSwitch
+        buttons = buttonsSwitch
+    elseif love._console == "WiiU" then
+        boundries = boundriesSwitch
+        charScale = charScaleSwitch
+    elseif love._console == "PSP" then
+        boundries = boundriesPSP
+        charScale = charScalePSP
+    end
     objects = {}
     for _, char in ipairs(Gacha.lastChars) do
         local _, _, w, h
@@ -75,8 +125,8 @@ function playroom:load()
             w, h = Gacha.chars[char]:getWidth(), Gacha.chars[char]:getHeight()
         end
         table.insert(objects, {
-            x = love.math.random(boundries3DS.x1, boundries3DS.x2 - w),
-            y = love.math.random(boundries3DS.y1, boundries3DS.y2 - h),
+            x = love.math.random(boundries.x1, boundries.x2 - w * charScale),
+            y = love.math.random(boundries.y1, boundries.y2 - h * charScale),
             size = 1,
             char = char,
             targetPosition = {x = 0, y = 0},
@@ -136,10 +186,46 @@ function playroom:drawTopScreen(ctx)
     love.graphics.draw(ctx.assets.bg, 0, 0)
 end
 
+function playroom:drawSwitchScreen(ctx)
+    local w, h = love.graphics.getDimensions()
+    love.graphics.draw(ctx.assets.bg, 0, 0, 0, (w / ctx.assets.bg:getWidth()), (h / ctx.assets.bg:getHeight()))
+    love.graphics.draw(ctx.assets.paintbg, 0, 0, 0, (w / ctx.assets.paintbg:getWidth()), (h / ctx.assets.paintbg:getHeight()))
+
+    for _, obj in ipairs(objects) do
+        love.graphics.draw(ctx.assets.charSheet, Gacha.chars[obj.char], obj.x, obj.y, 0, obj.size * 3, obj.size * 3)
+    end
+
+    if painting then
+        for _, btn in ipairs(colorButtons) do
+            if btn.colorData.color then
+                love.graphics.setColor(btn.colorData.color)
+            else
+                love.graphics.setColor(0.9,0.9,0.9,1)
+            end
+            love.graphics.rectangle("fill", btn.x1, btn.y1, colorButtonWidth, colorButtonHeight)
+            love.graphics.setColor(1,1,1,1)
+            love.graphics.rectangle("line", btn.x1, btn.y1, colorButtonWidth, colorButtonHeight)
+        end
+
+        local lastLineWidth = love.graphics.getLineWidth()
+        love.graphics.setLineWidth(5)
+        for _, line in ipairs(paintLines) do
+            if #line > 1 then
+                for i = 2, #line do
+                    local p1, p2 = line[i-1], line[i]
+                    love.graphics.setColor(p2.color or {1,0,0,1})
+                    love.graphics.line(p1.x, p1.y, p2.x, p2.y)
+                end
+            end
+        end
+        love.graphics.setLineWidth(lastLineWidth)
+        love.graphics.setColor(1,1,1,1)
+    end
+end
+
 local pressedButtons = false
 function playroom:touchpressed(_, x, y)
-    -- buttons work even when painting
-    for _, button in ipairs(buttons3DS) do
+    for _, button in ipairs(buttons) do
         if x >= button.x1 and x <= button.x2 and y >= button.y1 and y <= button.y2 then
             pressedButtons = true
             actions[button.actionName]()
@@ -159,14 +245,12 @@ function playroom:touchpressed(_, x, y)
     end
 
     if currentAction == "paintAction" and not pressedButtons then
-        -- if in boundries3DS then
-        if x >= boundries3DS.x1 and x <= boundries3DS.x2 and y >= boundries3DS.y1 and y <= boundries3DS.y2 then
+        if x >= boundries.x1 and x <= boundries.x2 and y >= boundries.y1 and y <= boundries.y2 then
             currentLine = {}
             table.insert(paintLines, currentLine)
             table.insert(currentLine, {x=x, y=y, color=selectedColor})
         end
     else
-        -- grab characters
         for _, obj in ipairs(objects) do
             local quad = Gacha.chars[obj.char]
             local _, _, w, h
@@ -175,7 +259,7 @@ function playroom:touchpressed(_, x, y)
             else
                 w, h = quad:getWidth(), quad:getHeight()
             end
-            w, h = w * obj.size, h * obj.size
+            w, h = w * obj.size * charScale, h * obj.size * charScale
             if x >= obj.x and x <= obj.x + w and y >= obj.y and y <= obj.y + h then
                 grabbedObj = obj
                 obj.grabbed = true
@@ -195,7 +279,7 @@ function playroom:touchmoved(_, x, y)
         grabbedObj.x = x - grabOffsetX
         grabbedObj.y = y - grabOffsetY
     elseif currentAction == "paintAction" and currentLine then
-        if x < boundries3DS.x1 or x > boundries3DS.x2 or y < boundries3DS.y1 or y > boundries3DS.y2 then
+        if x < boundries.x1 or x > boundries.x2 or y < boundries.y1 or y > boundries.y2 then
             return
         end
 
@@ -246,8 +330,8 @@ function playroom:update(dt)
                 if not obj.startPosition then
                     obj.startPosition = {x=obj.x, y=obj.y}
                     obj.targetPosition = {
-                        x = love.math.random(boundries3DS.x1, boundries3DS.x2 - obj.size * 32),
-                        y = love.math.random(boundries3DS.y1, boundries3DS.y2 - obj.size * 32)
+                        x = love.math.random(boundries.x1, boundries.x2 - obj.size * 32 * charScale),
+                        y = love.math.random(boundries.y1, boundries.y2 - obj.size * 32 * charScale)
                     }
                 end
                 local t = math.min((currentTime - obj.waitTime)/estimatedEndMoveTime, 1)
