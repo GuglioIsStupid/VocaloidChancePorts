@@ -148,7 +148,7 @@ function love.update(dt)
     Timer.update(dt)
     if curState == gamble then
         Gacha.update(dt)
-        Cursor.update()
+        Cursor.update(dt)
     else
         if curState and curState.update then
             curState:update(dt)

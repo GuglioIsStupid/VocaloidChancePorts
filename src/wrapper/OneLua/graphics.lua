@@ -1,6 +1,7 @@
 local _fonts = {}
 
 local WHITE = color.new(255, 255, 255, 255)
+local currentColor = WHITE
 
 local function isNilOrEmpty(value)
     return value == nil or (type(value) == "string" and value == "") or (type(value) == "table" and next(value) == nil) or (type(value) == "number" and value == 0)
@@ -116,12 +117,13 @@ function love.graphics.printf(text, x, y, limit, align)
             draw_x = x - line_width
         end
 
-        screen.print(draw_x, y + y_offset, line, size, WHITE)
+        screen.print(draw_x, y + y_offset, line, size, currentColor)
         y_offset = y_offset + size
     end
 end
 
-function love.graphics.setColor()
+function love.graphics.setColor(r, g, b, a)
+    currentColor = color.new(r * 255, g * 255, b * 255, (a or 1) * 255)
 end
 
 function love.graphics.getWidth()
@@ -196,5 +198,13 @@ function love.graphics.draw(texture, x, y, r, sx, sy, ox, oy)
         x = x + ox * (1 - cos) + oy * sin
         y = y + oy * (1 - cos) - ox * sin
     end
-    image.blit(texture._texture, x, y)
+    image.blit(texture._texture, x, y,color.a(currentColor))
+end
+
+function love.graphics.rectangle(mode, x, y, w, h)
+    if mode == "fill" then
+        draw.fillrect(x, y, w, h, currentColor)
+    elseif mode == "line" then
+        draw.rect(x, y, w, h, currentColor)
+    end
 end

@@ -49,6 +49,7 @@ love.load()
 
 while wrapper.run do
     local dt = 0
+    love.graphics.setColor(1, 1, 1)
     if wrapper.timer:time() >= 16 then
         dt = wrapper.timer:time() / 1000
         wrapper.timer:reset()

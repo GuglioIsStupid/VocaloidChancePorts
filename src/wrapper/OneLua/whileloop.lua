@@ -51,6 +51,15 @@ function joystick:isGamepadDown(button)
     return buttons[convertToAllowed[button]] or false
 end
 
+love.joystick = {}
+function love.joystick.getJoystickCount()
+    return 1
+end
+
+function love.joystick.getJoysticks()
+    return {joystick}
+end
+
 function love.update(dt)
     o_loveupdate(dt)
 
