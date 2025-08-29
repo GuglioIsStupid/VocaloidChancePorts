@@ -1,5 +1,6 @@
 ---@diagnostic disable: undefined-field
 local Timer = require("lib.timer")
+local Cursor = require("systems.cursor")
 
 local Gacha = {
     assets = nil,
@@ -16,6 +17,7 @@ local Gacha = {
     lastAngle = nil,
 
     curPulledChar = { img = "char0.png", x = 99, y = 217, id = 0, show = false },
+    gachaBall = { img = nil, x = 99, 217, show = false, scale = 1.4, topScreen = false },
     flashScale = { 0 },
     showNew = false,
     isNew = false,
@@ -26,11 +28,25 @@ local Gacha = {
     knobRotation = { 0 },
     Platform = nil,
     swappedScreens = false,
-    mergedScreens = false
+    mergedScreens = false,
+
+    transition = {
+        image = Cursor.image,
+        x = 0, y = 0, -- Platform:getTransitionPos()
+        scale = 1,
+        maxFrames = 25,
+        curFrame = 1,
+        frames = Cursor.frames,
+        fps = 24,
+        show = false
+    }
 }
 
-local crank = love.audio.newSource("assets/crank.ogg", "static")
-local ding = love.audio.newSource("assets/ding.ogg", "static")
+local crank = love.audio.newSource("assets/sounds/crank.ogg", "static")
+local ding = love.audio.newSource("assets/sounds/ding.ogg", "static")
+local alertRise = love.audio.newSource("assets/sounds/alertRise.ogg", "static")
+local alertNew = love.audio.newSource("assets/sounds/alertNew.ogg", "static")
+local paintLeave = love.audio.newSource("assets/sounds/paintLeave.ogg", "static")
 
 local indexRarities = {
     common   = {1, 2, 3, 4, 5, 6},
@@ -52,6 +68,8 @@ function Gacha.init(config)
     Gacha.chars = config.chars
     Gacha.knobCenter = config.knobCenter
     Gacha.platform = config.platform
+
+    Gacha.gachaBall.img = Gacha.assets.gachaBall
 
     for i = 1, 10 do Gacha.lastChars[i] = "char0.png" end
     for i = 1, 60 do Gacha.unlockedChars[i] = {false, 0} end
@@ -75,12 +93,45 @@ local function pullCharacter()
 end
 
 local function finishAnimation()
-    local pos = Gacha.platform:getTweenPos()
-    Gacha.curPulledChar.x = pos.startX
-    Gacha.curPulledChar.y = pos.startY
-    Timer.tween(0.1, Gacha.curPulledChar, {x = pos.endX, y = pos.endY}, "linear", function()
-        Gacha.curPulledChar.x = pos.endX
-        Gacha.curPulledChar.y = pos.endY
+    local pos = Gacha.platform:getBallTweenPos()
+    --[[ Gacha.curPulledChar.x = pos.startX
+    Gacha.curPulledChar.y = pos.startY ]]
+    Gacha.gachaBall.x = pos.startX
+    Gacha.gachaBall.y = pos.startY
+
+    alertRise:play()
+    Timer.tween(0.2, Gacha.gachaBall, {x = pos.endX, y = pos.endY, scale = 1.5}, "linear", function()
+        Gacha.gachaBall.x = pos.startX2
+        Gacha.gachaBall.y = pos.startY2
+        Gacha.gachaBall.scale = 3
+
+        Gacha.gachaBall.topScreen = true
+
+        Timer.tween(0.2, Gacha.gachaBall, {x = pos.endX2, y = pos.endY2}, "linear", function()
+            Gacha.gachaBall.x = pos.endX2
+            Gacha.gachaBall.y = pos.endY2
+
+            Timer.after(0.2, function()
+                paintLeave:play()
+                Timer.tween(0.1, Gacha.gachaBall, { y = pos.endY2 - 5}, "linear", function()
+                    Gacha.gachaBall.show = false
+                    Gacha.curPulledChar.show = true
+                end)
+
+                if Gacha.isNew then
+                    alertNew:play()
+                end
+                Gacha.transition.show = true
+                -- just use a timer.tween for the frames cuz im a lazy bum
+                -- 24fps, 25 frames total
+                local totalTime = 0.7
+                Timer.tween(totalTime, Gacha.transition, {curFrame = 25}, "linear", function()
+                    Gacha.transition.curFrame = 1
+                    Gacha.transition.show = false
+                    Gacha.allowInput = true
+                end)
+            end)
+        end)
     end)
 end
 
@@ -94,17 +145,17 @@ local function triggerPull()
         Gacha.curPulledChar.x = 99
         Gacha.curPulledChar.y = 217
         Gacha.curPulledChar.id = index
-        Gacha.curPulledChar.show = true
+        Gacha.gachaBall.show = true
+        Gacha.gachaBall.scale = 1.4
+        Gacha.gachaBall.topScreen = false
         Gacha.curRarity = rarity
+        local pos = Gacha.platform:getTransitionPos()
+        Gacha.transition.x, Gacha.transition.y = pos.x, pos.y
 
         Gacha.isNew = not Gacha.unlockedChars[index][1]
         Gacha.unlockedChars[index][1] = true
         Gacha.unlockedChars[index][2] = Gacha.unlockedChars[index][2] + 1
-
-        table.insert(Gacha.lastChars, "char" .. index .. ".png")
-        if #Gacha.lastChars > 10 then table.remove(Gacha.lastChars, 1) end
-
-        audioPlay(ding)
+        --audioPlay(ding)
         finishAnimation()
     end)
     Timer.after(0.1, function()
@@ -127,11 +178,11 @@ function Gacha.update(dt)
     elseif Gacha.crankStep == 3 then
         audioPlay(crank)
         Gacha.crankStep = 0
-        Timer.tween(0.5, Gacha.flashScale, {1.2}, "out-back", function()
+        --[[ Timer.tween(0.5, Gacha.flashScale, {1.2}, "out-back", function()
             Gacha.flashScale = {1.2}
             Gacha.allowInput = true
             Gacha.step = 1
-        end)
+        end) ]]
     end
 end
 
@@ -145,6 +196,8 @@ function Gacha.touchpressed(id, x, y)
                 Gacha.curPulledChar.show = false
                 Gacha.pulled = false
                 Gacha.showNew = false
+                table.insert(Gacha.lastChars, "char" .. Gacha.curPulledChar.id .. ".png")
+                if #Gacha.lastChars > 10 then table.remove(Gacha.lastChars, 1) end
             end
         end
         return
@@ -188,17 +241,27 @@ function Gacha.touchreleased(id)
 end
 
 function Gacha.keypressed(k)
-    if k == "z" and not Gacha.pulled and Gacha.allowInput and Gacha.step == 0 then
-        triggerPull()
-        Gacha.pulled = true
-    elseif k == "z" and Gacha.allowInput and Gacha.step ~= 0 and not Gacha.isTurning then
-        Gacha.step = Gacha.step + 1
-        if Gacha.step > 2 then
-            Gacha.flashScale = {0}
-            Gacha.step = 0
-            Gacha.curPulledChar.show = false
-            Gacha.pulled = false
-            Gacha.showNew = false
+    if not Gacha.allowInput then return end
+
+    if k == "z" then
+        if Gacha.pulled or Gacha.step > 0 then
+            -- Same as touchpressed step-advance
+            if not Gacha.isTurning then
+                Gacha.step = Gacha.step + 1
+                if Gacha.step > 2 then
+                    Gacha.flashScale = {0}
+                    Gacha.step = 0
+                    Gacha.curPulledChar.show = false
+                    Gacha.pulled = false
+                    Gacha.showNew = false
+                    table.insert(Gacha.lastChars, "char" .. Gacha.curPulledChar.id .. ".png")
+                    if #Gacha.lastChars > 10 then table.remove(Gacha.lastChars, 1) end
+                end
+            end
+        else
+            -- Instead of knob dragging, just trigger a pull directly
+            triggerPull()
+            Gacha.pulled = true
         end
     elseif k == "r" then
         Gacha.reset()
@@ -206,17 +269,26 @@ function Gacha.keypressed(k)
 end
 
 function Gacha.gamepadpressed(joystick, button)
-    if button == "a" and not Gacha.pulled and Gacha.allowInput and Gacha.step == 0 then
-        triggerPull()
-        Gacha.pulled = true
-    elseif button == "a" and Gacha.allowInput and Gacha.step ~= 0 and not Gacha.isTurning then
-        Gacha.step = Gacha.step + 1
-        if Gacha.step > 2 then
-            Gacha.flashScale = {0}
-            Gacha.step = 0
-            Gacha.curPulledChar.show = false
-            Gacha.pulled = false
-            Gacha.showNew = false
+    if not Gacha.allowInput then return end
+
+    if button == "a" then
+        if Gacha.pulled or Gacha.step > 0 then
+            if not Gacha.isTurning then
+                Gacha.step = Gacha.step + 1
+                if Gacha.step > 2 then
+                    Gacha.flashScale = {0}
+                    Gacha.step = 0
+                    Gacha.curPulledChar.show = false
+                    Gacha.pulled = false
+                    Gacha.showNew = false
+                    table.insert(Gacha.lastChars, "char" .. Gacha.curPulledChar.id .. ".png")
+                    if #Gacha.lastChars > 10 then table.remove(Gacha.lastChars, 1) end
+                end
+            end
+        else
+            -- Direct pull
+            triggerPull()
+            Gacha.pulled = true
         end
     elseif button == "back" then
         if joystick:isGamepadDown("rightshoulder") then
@@ -228,6 +300,7 @@ function Gacha.gamepadpressed(joystick, button)
         Gacha.reset()
     end
 end
+
 
 function Gacha.reset()
     Gacha.knobRotation = {0}

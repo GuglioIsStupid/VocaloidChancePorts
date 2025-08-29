@@ -14,6 +14,7 @@ function assets.load(platform)
         knob = love.graphics.newImage("assets/knob.png"),
         flash = love.graphics.newImage("assets/Flash.png"),
         newTag = love.graphics.newImage("assets/NEW.png"),
+        gachaBall = love.graphics.newImage("assets/gachaBall.png"),
         scale = scale,
     }
 end

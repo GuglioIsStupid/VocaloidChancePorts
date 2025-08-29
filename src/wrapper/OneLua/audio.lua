@@ -26,10 +26,21 @@ local function newSourceObject(sourcePath, type)
         end
         return false
     end
+    function source:setLooping(loopMode)
+        if self.sound then
+            if sound.looping(self.sound) ~= loopMode then
+                sound.loop(self.sound);
+            end
+        end
+    end
 
     return source
 end
 
 function love.audio.newSource(source, type)
     return newSourceObject(source, type)
+end
+
+function love.audio.play(source)
+    source:play()
 end

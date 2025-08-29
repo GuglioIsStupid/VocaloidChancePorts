@@ -11,7 +11,18 @@ if love.system.getOS() == "Windows" or love.system.getOS() == "Linux" or love.sy
 end
 local nest
 if isDesktop then
-    nest = require("lib.nest").init({ console = "3ds", scale = 1 })
+    nest = require("lib.nest").init({ console = "switch", scale = 1 })
+end
+
+local curState = nil
+function switchState(state)
+    if state and state.load then state:load() end
+
+    if curState and curState.unload then
+        curState:unload()
+    end
+
+    curState = state
 end
 
 local os = love._console
@@ -74,6 +85,7 @@ print("Current console detected: " .. currentConsole)
 local Platform = require(platformModules[currentConsole])
 
 local Assets = require("systems.assets")
+local Cursor = require("systems.cursor")
 local Gacha = require("systems.gacha")
 local Save = require("systems.save")
 local Draw = require("systems.draw")
@@ -81,6 +93,13 @@ love.graphics.getDepth = love.graphics.getDepth or function() return 0 end -- Fa
 
 local assets, chars
 local knobCenter = { x = 0, y = 0 }
+
+local music = love.audio.newSource("assets/sounds/Andy Can - KiwwiG.ogg", "stream")
+music:setLooping(true)
+love.audio.play(music)
+
+gamble = require("states.gamble")
+switchState(gamble)
 
 function love.load()
     Platform:init()
@@ -118,25 +137,77 @@ function love.load()
         platform = Platform,
     })
 
+    Cursor.setup()
+
     Save.load(Gacha)
 end
 
 function love.update(dt)
     Timer.update(dt)
     Gacha.update(dt)
+    Cursor.update(dt)
 end
 
 function love.draw(screen)
-    Draw.render(screen, {
+    local w, h = love.graphics.getDimensions(screen)
+    local ctx = {
         assets = assets,
         chars = chars,
         knobCenter = knobCenter,
         gacha = Gacha,
         platform = Platform,
-    })
+        screen = screen,
+        screenW = w,
+        screenH = h
+    }
+    --[[ Draw.render(screen, ) ]]
+    local console = love._console
+    if curState then
+        if console == "3DS" then
+            if screen == "bottom" then
+                if curState.drawBottomScreen then
+                    curState:drawBottomScreen(ctx)
+                end
+            else
+                if curState.drawTopScreen then
+                    curState:drawTopScreen(ctx)
+                end
+            end
+        elseif console == "Wii U" then
+            if curState.drawWiiUScreen then
+                curState:drawWiiUScreen(ctx)
+            end
+        elseif console == "PSP" then
+            if curState.drawPSPScreen then
+                curState:drawPSPScreen(ctx)
+            end
+        elseif console == "Switch" then
+            if curState.drawSwitchScreen then
+                curState:drawSwitchScreen(ctx)
+            end
+        end
+    else
+        love.graphics.print("No state available for drawing", 0, 0)
+    end
+
+    if console == "3DS" then
+        if screen == "bottom" then
+            Cursor.draw()
+        end
+    elseif console == "Wii U" then
+        if screen == "gamepad" then
+            Cursor.draw()
+        end
+    else
+        Cursor.draw()
+    end
 end
 
-function love.touchpressed(...) print(...)  Gacha.touchpressed(...)   end
+function love.touchpressed(...)
+    print(...)
+    Cursor.click(...)
+    Gacha.touchpressed(...)
+end
 function love.touchmoved(...)     Gacha.touchmoved(...)     end
 function love.touchreleased(...)  Gacha.touchreleased(...)  end
 function love.gamepadpressed(...)

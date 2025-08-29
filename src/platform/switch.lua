@@ -14,10 +14,20 @@ function PlatformSwitch:getMode()
     return "1080"
 end
 
-function PlatformSwitch:getTweenPos()
+function PlatformSwitch:getBallTweenPos()
     return {
         startX = 484, startY = 664,
-        endX = love.graphics.getWidth()/2, endY = 320
+        endX = 484, endY = 780,
+
+        startX2 = 600, startY2 = -50,
+        endX2 = 600, endY2 = 280
+    }
+end
+
+function PlatformSwitch:getTransitionPos()
+    return {
+        x = 580,
+        y = 300
     }
 end
 
