@@ -6,3 +6,9 @@ build/
 *.wuhb
 
 tools/
+
+src/*.PSP
+src/*.PBP
+src/*.pgf
+src/*.SFO
+src/*.at3
